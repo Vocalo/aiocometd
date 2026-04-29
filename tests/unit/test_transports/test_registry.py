@@ -1,4 +1,4 @@
-from asynctest import TestCase, mock
+from unittest import TestCase, mock
 
 from aiocometd.transports.registry import create_transport, \
     register_transport, TRANSPORT_CLASSES

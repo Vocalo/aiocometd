@@ -34,7 +34,7 @@ from aiocometd.typing import (
     JsonObject,
     SSLValidationMode,
 )
-from aiocometd.utils import is_server_error_message
+from aiocometd.utils import is_server_error_message, resolve_loop
 
 LOGGER = logging.getLogger(__name__)
 
@@ -97,9 +97,9 @@ class Client:  # pylint: disable=too-many-instance-attributes
         :param json_loads: Function for JSON deserialization, the default is \
         :func:`json.loads`
         :param loop: Event :obj:`loop <asyncio.BaseEventLoop>` used to
-                     schedule tasks. If *loop* is ``None`` then
-                     :func:`asyncio.get_event_loop` is used to get the default
-                     event loop.
+                     schedule tasks. If *loop* is ``None`` then the running
+                     loop is used when available; otherwise the current policy's
+                     event loop (see :func:`asyncio.get_event_loop`).
         """
         #: CometD service url
         self.url = url
@@ -110,7 +110,7 @@ class Client:  # pylint: disable=too-many-instance-attributes
             self._connection_types = list(connection_types)
         else:
             self._connection_types = self._DEFAULT_CONNECTION_TYPES
-        self._loop = loop or asyncio.get_event_loop()
+        self._loop = resolve_loop(loop)
         #: queue for consuming incoming event messages
         self._incoming_queue: "Optional[asyncio.Queue[JsonObject]]" = None
         #: transport object

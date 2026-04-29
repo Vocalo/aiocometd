@@ -1,4 +1,4 @@
-from asynctest import TestCase, mock
+from unittest import IsolatedAsyncioTestCase, mock
 
 from aiohttp import client_exceptions
 
@@ -7,7 +7,7 @@ from aiocometd.constants import ConnectionType
 from aiocometd.exceptions import TransportError
 
 
-class TestLongPollingTransport(TestCase):
+class TestLongPollingTransport(IsolatedAsyncioTestCase):
     def setUp(self):
         self.transport = LongPollingTransport(url="example.com/cometd",
                                               incoming_queue=None,
@@ -25,16 +25,16 @@ class TestLongPollingTransport(TestCase):
             "id": 4
         }]
         response_mock = mock.MagicMock()
-        response_mock.json = mock.CoroutineMock(return_value=resp_data)
+        response_mock.json = mock.AsyncMock(return_value=resp_data)
         response_mock.headers = object()
         session = mock.MagicMock()
-        session.post = mock.CoroutineMock(return_value=response_mock)
+        session.post = mock.AsyncMock(return_value=response_mock)
         self.transport._http_session = session
         self.transport._http_semaphore = mock.MagicMock()
         payload = [object(), object()]
         self.transport.ssl = object()
         self.transport._consume_payload = \
-            mock.CoroutineMock(return_value=resp_data[0])
+            mock.AsyncMock(return_value=resp_data[0])
         headers = dict(key="value")
 
         response = await self.transport._send_final_payload(payload,
@@ -61,16 +61,16 @@ class TestLongPollingTransport(TestCase):
             "id": 4
         }]
         response_mock = mock.MagicMock()
-        response_mock.json = mock.CoroutineMock(return_value=resp_data)
+        response_mock.json = mock.AsyncMock(return_value=resp_data)
         session = mock.MagicMock()
         post_exception = client_exceptions.ClientError("client error")
-        session.post = mock.CoroutineMock(side_effect=post_exception)
+        session.post = mock.AsyncMock(side_effect=post_exception)
         self.transport._http_session = session
         self.transport._http_semaphore = mock.MagicMock()
         payload = [object(), object()]
         self.transport.ssl = object()
         self.transport._consume_payload = \
-            mock.CoroutineMock(return_value=resp_data[0])
+            mock.AsyncMock(return_value=resp_data[0])
         headers = dict(key="value")
 
         with self.assertLogs(LongPollingTransport.__module__,
@@ -98,16 +98,16 @@ class TestLongPollingTransport(TestCase):
             "id": 4
         }]
         response_mock = mock.MagicMock()
-        response_mock.json = mock.CoroutineMock(return_value=resp_data)
+        response_mock.json = mock.AsyncMock(return_value=resp_data)
         response_mock.headers = object()
         session = mock.MagicMock()
-        session.post = mock.CoroutineMock(return_value=response_mock)
+        session.post = mock.AsyncMock(return_value=response_mock)
         self.transport._http_session = session
         self.transport._http_semaphore = mock.MagicMock()
         payload = [object(), object()]
         self.transport.ssl = object()
         self.transport._consume_payload = \
-            mock.CoroutineMock(return_value=None)
+            mock.AsyncMock(return_value=None)
         headers = dict(key="value")
         error_message = "No response message received for the " \
                         "first message in the payload"
