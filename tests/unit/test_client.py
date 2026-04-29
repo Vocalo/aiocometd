@@ -1,8 +1,7 @@
 import asyncio
 import reprlib
 from enum import Enum, unique
-
-from asynctest import TestCase, mock
+from unittest import IsolatedAsyncioTestCase, mock
 
 from aiocometd.client import Client
 from aiocometd.exceptions import ServerError, ClientInvalidOperation, \
@@ -19,7 +18,7 @@ class MockConnectionType(Enum):
     TYPE4 = "type4"
 
 
-class TestClient(TestCase):
+class TestClient(IsolatedAsyncioTestCase):
     def setUp(self):
         self.client = Client("")
 
@@ -38,10 +37,12 @@ class TestClient(TestCase):
 
         self.assertIs(client._loop, loop)
 
-    @mock.patch("aiocometd.client.asyncio")
-    def test_init_without_loop(self, asyncio_mock):
+    @mock.patch("aiocometd.utils.asyncio.get_event_loop")
+    @mock.patch("aiocometd.utils.asyncio.get_running_loop")
+    def test_init_without_loop(self, get_running_loop, get_event_loop):
+        get_running_loop.side_effect = RuntimeError()
         loop = object()
-        asyncio_mock.get_event_loop.return_value = loop
+        get_event_loop.return_value = loop
 
         client = Client(url=None)
 
@@ -126,8 +127,8 @@ class TestClient(TestCase):
     async def test_close_http_session(self, asyncio_mock):
         self.client._http_session = mock.MagicMock()
         self.client._http_session.closed = False
-        self.client._http_session.close = mock.CoroutineMock()
-        asyncio_mock.sleep = mock.CoroutineMock()
+        self.client._http_session.close = mock.AsyncMock()
+        asyncio_mock.sleep = mock.AsyncMock()
 
         await self.client._close_http_session()
 
@@ -139,8 +140,8 @@ class TestClient(TestCase):
     async def test_close_http_session_already_closed(self, asyncio_mock):
         self.client._http_session = mock.MagicMock()
         self.client._http_session.closed = True
-        self.client._http_session.close = mock.CoroutineMock()
-        asyncio_mock.sleep = mock.CoroutineMock()
+        self.client._http_session.close = mock.AsyncMock()
+        asyncio_mock.sleep = mock.AsyncMock()
 
         await self.client._close_http_session()
 
@@ -187,7 +188,7 @@ class TestClient(TestCase):
         }
         transport = mock.MagicMock()
         transport.connection_type = DEFAULT_CONNECTION_TYPE
-        transport.handshake = mock.CoroutineMock(return_value=response)
+        transport.handshake = mock.AsyncMock(return_value=response)
         create_transport.return_value = transport
         self.client._pick_connection_type = \
             mock.MagicMock(return_value=DEFAULT_CONNECTION_TYPE)
@@ -195,7 +196,7 @@ class TestClient(TestCase):
         self.client.extensions = object()
         self.client.auth = object()
         http_session = object()
-        self.client._get_http_session = mock.CoroutineMock(
+        self.client._get_http_session = mock.AsyncMock(
             return_value=http_session
         )
 
@@ -231,15 +232,15 @@ class TestClient(TestCase):
         }
         transport = mock.MagicMock()
         transport.connection_type = DEFAULT_CONNECTION_TYPE
-        transport.handshake = mock.CoroutineMock(return_value=response)
-        transport.close = mock.CoroutineMock()
+        transport.handshake = mock.AsyncMock(return_value=response)
+        transport.close = mock.AsyncMock()
         create_transport.return_value = transport
         self.client._pick_connection_type = \
             mock.MagicMock(return_value=None)
         self.client.extensions = object()
         self.client.auth = object()
         http_session = object()
-        self.client._get_http_session = mock.CoroutineMock(
+        self.client._get_http_session = mock.AsyncMock(
             return_value=http_session
         )
 
@@ -281,9 +282,9 @@ class TestClient(TestCase):
         transport1 = mock.MagicMock()
         transport1.connection_type = DEFAULT_CONNECTION_TYPE
         transport1.client_id = "client_id"
-        transport1.handshake = mock.CoroutineMock(return_value=response)
+        transport1.handshake = mock.AsyncMock(return_value=response)
         transport1.reconnect_advice = object()
-        transport1.close = mock.CoroutineMock()
+        transport1.close = mock.AsyncMock()
         transport2 = mock.MagicMock()
         transport2.connection_type = non_default_type
         transport2.client_id = None
@@ -294,7 +295,7 @@ class TestClient(TestCase):
         self.client.extensions = object()
         self.client.auth = object()
         http_session = object()
-        self.client._get_http_session = mock.CoroutineMock(
+        self.client._get_http_session = mock.AsyncMock(
             return_value=http_session
         )
 
@@ -344,8 +345,8 @@ class TestClient(TestCase):
         transport = mock.MagicMock()
         transport.connection_type = ConnectionType.LONG_POLLING
         connect_result = object()
-        transport.connect = mock.CoroutineMock(return_value=connect_result)
-        self.client._negotiate_transport = mock.CoroutineMock(
+        transport.connect = mock.AsyncMock(return_value=connect_result)
+        self.client._negotiate_transport = mock.AsyncMock(
             return_value=transport
         )
         self.client._verify_response = mock.MagicMock()
@@ -368,8 +369,8 @@ class TestClient(TestCase):
     async def test_open_if_already_open(self):
         transport = mock.MagicMock()
         connect_result = object()
-        transport.connect = mock.CoroutineMock(return_value=connect_result)
-        self.client._negotiate_transport = mock.CoroutineMock(
+        transport.connect = mock.AsyncMock(return_value=connect_result)
+        self.client._negotiate_transport = mock.AsyncMock(
             return_value=transport
         )
         self.client._verify_response = mock.MagicMock()
@@ -387,9 +388,9 @@ class TestClient(TestCase):
         self.client._closed = False
         self.client._transport = mock.MagicMock()
         self.client._transport.client_id = "client_id"
-        self.client._transport.disconnect = mock.CoroutineMock()
-        self.client._transport.close = mock.CoroutineMock()
-        self.client._close_http_session = mock.CoroutineMock()
+        self.client._transport.disconnect = mock.AsyncMock()
+        self.client._transport.close = mock.AsyncMock()
+        self.client._close_http_session = mock.AsyncMock()
         expected_log = [
             "INFO:aiocometd.client:Closing client...",
             "INFO:aiocometd.client:Client closed."
@@ -408,9 +409,9 @@ class TestClient(TestCase):
         self.client._closed = False
         self.client._transport = mock.MagicMock()
         self.client._transport.client_id = "client_id"
-        self.client._transport.disconnect = mock.CoroutineMock()
-        self.client._transport.close = mock.CoroutineMock()
-        self.client._close_http_session = mock.CoroutineMock()
+        self.client._transport.disconnect = mock.AsyncMock()
+        self.client._transport.close = mock.AsyncMock()
+        self.client._close_http_session = mock.AsyncMock()
         self.client._incoming_queue = asyncio.Queue()
         self.client._incoming_queue.put_nowait(object())
         expected_log = [
@@ -432,9 +433,9 @@ class TestClient(TestCase):
         self.client._closed = True
         self.client._transport = mock.MagicMock()
         self.client._transport.client_id = "client_id"
-        self.client._transport.disconnect = mock.CoroutineMock()
-        self.client._transport.close = mock.CoroutineMock()
-        self.client._close_http_session = mock.CoroutineMock()
+        self.client._transport.disconnect = mock.AsyncMock()
+        self.client._transport.close = mock.AsyncMock()
+        self.client._close_http_session = mock.AsyncMock()
 
         await self.client.close()
 
@@ -448,11 +449,11 @@ class TestClient(TestCase):
         self.client._transport = mock.MagicMock()
         self.client._transport.client_id = "client_id"
         error = TransportError("description")
-        self.client._transport.disconnect = mock.CoroutineMock(
+        self.client._transport.disconnect = mock.AsyncMock(
             side_effect=error
         )
-        self.client._transport.close = mock.CoroutineMock()
-        self.client._close_http_session = mock.CoroutineMock()
+        self.client._transport.close = mock.AsyncMock()
+        self.client._close_http_session = mock.AsyncMock()
         expected_log = ["INFO:aiocometd.client:Closing client...",
                         "INFO:aiocometd.client:Client closed."]
 
@@ -469,7 +470,7 @@ class TestClient(TestCase):
     async def test_close_no_transport(self):
         self.client._closed = False
         self.client._transport = None
-        self.client._close_http_session = mock.CoroutineMock()
+        self.client._close_http_session = mock.AsyncMock()
         expected_log = [
             "INFO:aiocometd.client:Closing client...",
             "INFO:aiocometd.client:Client closed."
@@ -490,10 +491,10 @@ class TestClient(TestCase):
             "id": "1"
         }
         self.client._transport = mock.MagicMock()
-        self.client._transport.subscribe = mock.CoroutineMock(
+        self.client._transport.subscribe = mock.AsyncMock(
             return_value=response
         )
-        self.client._check_server_disconnected = mock.CoroutineMock()
+        self.client._check_server_disconnected = mock.AsyncMock()
         self.client._closed = False
 
         with self.assertLogs("aiocometd.client", "DEBUG") as log:
@@ -507,7 +508,7 @@ class TestClient(TestCase):
 
     async def test_subscribe_on_closed(self):
         self.client._closed = True
-        self.client._check_server_disconnected = mock.CoroutineMock()
+        self.client._check_server_disconnected = mock.AsyncMock()
 
         with self.assertRaisesRegex(ClientInvalidOperation,
                                     "Can't send subscribe request while, "
@@ -524,10 +525,10 @@ class TestClient(TestCase):
             "id": "1"
         }
         self.client._transport = mock.MagicMock()
-        self.client._transport.subscribe = mock.CoroutineMock(
+        self.client._transport.subscribe = mock.AsyncMock(
             return_value=response
         )
-        self.client._check_server_disconnected = mock.CoroutineMock()
+        self.client._check_server_disconnected = mock.AsyncMock()
         self.client._closed = False
         error = ServerError("Subscribe request failed.", response)
 
@@ -545,10 +546,10 @@ class TestClient(TestCase):
             "id": "1"
         }
         self.client._transport = mock.MagicMock()
-        self.client._transport.unsubscribe = mock.CoroutineMock(
+        self.client._transport.unsubscribe = mock.AsyncMock(
             return_value=response
         )
-        self.client._check_server_disconnected = mock.CoroutineMock()
+        self.client._check_server_disconnected = mock.AsyncMock()
         self.client._closed = False
 
         with self.assertLogs("aiocometd.client", "DEBUG") as log:
@@ -562,7 +563,7 @@ class TestClient(TestCase):
 
     async def test_unsubscribe_on_closed(self):
         self.client._closed = True
-        self.client._check_server_disconnected = mock.CoroutineMock()
+        self.client._check_server_disconnected = mock.AsyncMock()
 
         with self.assertRaisesRegex(ClientInvalidOperation,
                                     "Can't send unsubscribe request while, "
@@ -579,10 +580,10 @@ class TestClient(TestCase):
             "id": "1"
         }
         self.client._transport = mock.MagicMock()
-        self.client._transport.unsubscribe = mock.CoroutineMock(
+        self.client._transport.unsubscribe = mock.AsyncMock(
             return_value=response
         )
-        self.client._check_server_disconnected = mock.CoroutineMock()
+        self.client._check_server_disconnected = mock.AsyncMock()
         self.client._closed = False
         error = ServerError("Unsubscribe request failed.", response)
 
@@ -600,10 +601,10 @@ class TestClient(TestCase):
         }
         data = {}
         self.client._transport = mock.MagicMock()
-        self.client._transport.publish = mock.CoroutineMock(
+        self.client._transport.publish = mock.AsyncMock(
             return_value=response
         )
-        self.client._check_server_disconnected = mock.CoroutineMock()
+        self.client._check_server_disconnected = mock.AsyncMock()
         self.client._closed = False
 
         result = await self.client.publish("channel1", data)
@@ -614,7 +615,7 @@ class TestClient(TestCase):
 
     async def test_publish_on_closed(self):
         self.client._closed = True
-        self.client._check_server_disconnected = mock.CoroutineMock()
+        self.client._check_server_disconnected = mock.AsyncMock()
 
         with self.assertRaisesRegex(ClientInvalidOperation,
                                     "Can't publish data while, "
@@ -631,10 +632,10 @@ class TestClient(TestCase):
         }
         data = {}
         self.client._transport = mock.MagicMock()
-        self.client._transport.publish = mock.CoroutineMock(
+        self.client._transport.publish = mock.AsyncMock(
             return_value=response
         )
-        self.client._check_server_disconnected = mock.CoroutineMock()
+        self.client._check_server_disconnected = mock.AsyncMock()
         self.client._closed = False
         error = ServerError("Publish request failed.", response)
 
@@ -770,7 +771,7 @@ class TestClient(TestCase):
         }
         self.client._incoming_queue = mock.MagicMock()
         self.client._incoming_queue.qsize.return_value = 1
-        self.client._get_message = mock.CoroutineMock(return_value=response)
+        self.client._get_message = mock.AsyncMock(return_value=response)
         self.client._verify_response = mock.MagicMock()
 
         result = await self.client.receive()
@@ -789,7 +790,7 @@ class TestClient(TestCase):
         }
         self.client._incoming_queue = mock.MagicMock()
         self.client._incoming_queue.qsize.return_value = 1
-        self.client._get_message = mock.CoroutineMock(return_value=response)
+        self.client._get_message = mock.AsyncMock(return_value=response)
         self.client._verify_response = mock.MagicMock()
 
         result = await self.client.receive()
@@ -803,7 +804,7 @@ class TestClient(TestCase):
         self.client._closed = True
         self.client._incoming_queue = mock.MagicMock()
         self.client._incoming_queue.qsize.return_value = 1
-        self.client._get_message = mock.CoroutineMock(
+        self.client._get_message = mock.AsyncMock(
             side_effect=TransportTimeoutError())
         self.client._verify_response = mock.MagicMock()
 
@@ -827,7 +828,7 @@ class TestClient(TestCase):
                 "id": "2"
             }
         ]
-        self.client.receive = mock.CoroutineMock(
+        self.client.receive = mock.AsyncMock(
             side_effect=responses + [ClientInvalidOperation()])
 
         result = []
@@ -837,8 +838,8 @@ class TestClient(TestCase):
         self.assertEqual(result, responses)
 
     async def test_context_manager(self):
-        self.client.open = mock.CoroutineMock()
-        self.client.close = mock.CoroutineMock()
+        self.client.open = mock.AsyncMock()
+        self.client.close = mock.AsyncMock()
 
         async with self.client as client:
             pass
@@ -848,10 +849,10 @@ class TestClient(TestCase):
         self.client.close.assert_called()
 
     async def test_context_manager_on_enter_error(self):
-        self.client.open = mock.CoroutineMock(
+        self.client.open = mock.AsyncMock(
             side_effect=TransportError()
         )
-        self.client.close = mock.CoroutineMock()
+        self.client.close = mock.AsyncMock()
 
         with self.assertRaises(TransportError):
             async with self.client:
@@ -863,9 +864,9 @@ class TestClient(TestCase):
     @mock.patch("aiocometd.client.asyncio")
     async def test_wait_connection_timeout_on_timeout(self, asyncio_mock):
         self.client._transport = mock.MagicMock()
-        self.client._transport.wait_for_state = mock.CoroutineMock()
+        self.client._transport.wait_for_state = mock.AsyncMock()
         timeout = 2
-        asyncio_mock.wait_for = mock.CoroutineMock(
+        asyncio_mock.wait_for = mock.AsyncMock(
             side_effect=asyncio.TimeoutError()
         )
         asyncio_mock.TimeoutError = asyncio.TimeoutError
@@ -881,9 +882,9 @@ class TestClient(TestCase):
     @mock.patch("aiocometd.client.asyncio")
     async def test_wait_connection_timeout_iterations(self, asyncio_mock):
         self.client._transport = mock.MagicMock()
-        self.client._transport.wait_for_state = mock.CoroutineMock()
+        self.client._transport.wait_for_state = mock.AsyncMock()
         timeout = 2
-        asyncio_mock.wait_for = mock.CoroutineMock(
+        asyncio_mock.wait_for = mock.AsyncMock(
             side_effect=[None, asyncio.TimeoutError()]
         )
         asyncio_mock.TimeoutError = asyncio.TimeoutError
@@ -900,7 +901,7 @@ class TestClient(TestCase):
 
     async def test_get_message_no_timeout(self):
         self.client._incoming_queue = mock.MagicMock()
-        self.client._incoming_queue.get = mock.CoroutineMock(
+        self.client._incoming_queue.get = mock.AsyncMock(
             return_value=object()
         )
         self.client._wait_connection_timeout = mock.MagicMock()
@@ -975,7 +976,7 @@ class TestClient(TestCase):
             return_value=self.long_task(None, timeout=1)
         )
         self.client._transport = mock.MagicMock()
-        self.client.close = mock.CoroutineMock()
+        self.client.close = mock.AsyncMock()
         self.client._transport.wait_for_state = mock.MagicMock(
             return_value=self.long_task(None, timeout=None)
         )
@@ -1001,7 +1002,7 @@ class TestClient(TestCase):
         asyncio_mock.ensure_future = mock.MagicMock(
             side_effect=[mock.MagicMock(), mock.MagicMock(), mock.MagicMock()]
         )
-        asyncio_mock.wait = mock.CoroutineMock(
+        asyncio_mock.wait = mock.AsyncMock(
             side_effect=asyncio.CancelledError()
         )
         asyncio_mock.CancelledError = asyncio.CancelledError

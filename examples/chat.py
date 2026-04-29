@@ -130,13 +130,10 @@ def main() -> None:
     """Starts the chat client application"""
     arguments = get_arguments()
 
-    loop = asyncio.get_event_loop()
-    chat_task = asyncio.ensure_future(chat_client(**arguments), loop=loop)
     try:
-        loop.run_until_complete(chat_task)
+        asyncio.run(chat_client(**arguments))
     except KeyboardInterrupt:
-        chat_task.cancel()
-        loop.run_until_complete(chat_task)
+        pass
 
 
 if __name__ == "__main__":

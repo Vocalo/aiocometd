@@ -1,6 +1,5 @@
 import asyncio
-
-from asynctest import TestCase, mock
+from unittest import IsolatedAsyncioTestCase, mock
 
 from aiocometd.transports.base import TransportBase
 from aiocometd.constants import ConnectionType, MetaChannel, \
@@ -19,7 +18,7 @@ class TransportBaseImpl(TransportBase):
         return ConnectionType.LONG_POLLING
 
 
-class TestTransportBase(TestCase):
+class TestTransportBase(IsolatedAsyncioTestCase):
     def setUp(self):
         self.transport = TransportBaseImpl(url="example.com/cometd",
                                            incoming_queue=None,
@@ -45,10 +44,12 @@ class TestTransportBase(TestCase):
         self.assertIs(transport._loop, loop)
         self.assertEqual(transport.state, TransportState.DISCONNECTED)
 
-    @mock.patch("aiocometd.transports.base.asyncio")
-    def test_init_without_loop(self, asyncio_mock):
+    @mock.patch("aiocometd.utils.asyncio.get_event_loop")
+    @mock.patch("aiocometd.utils.asyncio.get_running_loop")
+    def test_init_without_loop(self, get_running_loop, get_event_loop):
+        get_running_loop.side_effect = RuntimeError()
         loop = object()
-        asyncio_mock.get_event_loop.return_value = loop
+        get_event_loop.return_value = loop
 
         transport = TransportBaseImpl(url=None,
                                       incoming_queue=None,
@@ -141,7 +142,7 @@ class TestTransportBase(TestCase):
     async def test_consume_message_non_event_message(self, is_event_message):
         is_event_message.return_value = False
         self.transport.incoming_queue = mock.MagicMock()
-        self.transport.incoming_queue.put = mock.CoroutineMock()
+        self.transport.incoming_queue.put = mock.AsyncMock()
         response_message = object()
 
         await self.transport._consume_message(response_message)
@@ -153,7 +154,7 @@ class TestTransportBase(TestCase):
     async def test_consume_message_event_message(self, is_event_message):
         is_event_message.return_value = True
         self.transport.incoming_queue = mock.MagicMock()
-        self.transport.incoming_queue.put = mock.CoroutineMock()
+        self.transport.incoming_queue.put = mock.AsyncMock()
         response_message = object()
 
         await self.transport._consume_message(response_message)
@@ -331,7 +332,7 @@ class TestTransportBase(TestCase):
         self.transport._update_subscriptions = mock.MagicMock()
         is_matching_response.return_value = True
         self.transport._consume_message = mock.MagicMock()
-        self.transport._process_incoming_payload = mock.CoroutineMock()
+        self.transport._process_incoming_payload = mock.AsyncMock()
         headers = object()
 
         result = await self.transport._consume_payload(
@@ -360,7 +361,7 @@ class TestTransportBase(TestCase):
         self.transport._update_subscriptions = mock.MagicMock()
         is_matching_response.return_value = True
         self.transport._consume_message = mock.MagicMock()
-        self.transport._process_incoming_payload = mock.CoroutineMock()
+        self.transport._process_incoming_payload = mock.AsyncMock()
 
         result = await self.transport._consume_payload(
             payload, find_response_for=message)
@@ -386,8 +387,8 @@ class TestTransportBase(TestCase):
         message = object()
         self.transport._update_subscriptions = mock.MagicMock()
         is_matching_response.return_value = False
-        self.transport._consume_message = mock.CoroutineMock()
-        self.transport._process_incoming_payload = mock.CoroutineMock()
+        self.transport._consume_message = mock.AsyncMock()
+        self.transport._process_incoming_payload = mock.AsyncMock()
 
         result = await self.transport._consume_payload(
             payload, find_response_for=message)
@@ -412,8 +413,8 @@ class TestTransportBase(TestCase):
         message = None
         self.transport._update_subscriptions = mock.MagicMock()
         is_matching_response.return_value = False
-        self.transport._consume_message = mock.CoroutineMock()
-        self.transport._process_incoming_payload = mock.CoroutineMock()
+        self.transport._consume_message = mock.AsyncMock()
+        self.transport._process_incoming_payload = mock.AsyncMock()
 
         result = await self.transport._consume_payload(
             payload, find_response_for=message)
@@ -435,7 +436,7 @@ class TestTransportBase(TestCase):
         }
         response = object()
         self.transport._send_payload_with_auth = \
-            mock.CoroutineMock(return_value=response)
+            mock.AsyncMock(return_value=response)
 
         result = await self.transport._send_message(message,
                                                     field="value")
@@ -451,7 +452,7 @@ class TestTransportBase(TestCase):
             "successful": True
         }
         self.transport._send_message = \
-            mock.CoroutineMock(return_value=response)
+            mock.AsyncMock(return_value=response)
         message = {
             "channel": MetaChannel.HANDSHAKE,
             "version": "1.0",
@@ -479,7 +480,7 @@ class TestTransportBase(TestCase):
             "successful": True
         }
         self.transport._send_message = \
-            mock.CoroutineMock(return_value=response)
+            mock.AsyncMock(return_value=response)
         message = {
             "channel": MetaChannel.HANDSHAKE,
             "version": "1.0",
@@ -506,7 +507,7 @@ class TestTransportBase(TestCase):
             "successful": True
         }
         self.transport._send_message = \
-            mock.CoroutineMock(return_value=response)
+            mock.AsyncMock(return_value=response)
         message = {
             "channel": MetaChannel.HANDSHAKE,
             "version": "1.0",
@@ -533,7 +534,7 @@ class TestTransportBase(TestCase):
             "successful": False
         }
         self.transport._send_message = \
-            mock.CoroutineMock(return_value=response)
+            mock.AsyncMock(return_value=response)
         message = {
             "channel": MetaChannel.HANDSHAKE,
             "version": "1.0",
@@ -571,7 +572,7 @@ class TestTransportBase(TestCase):
             "id": "2"
         }
         self.transport._send_payload_with_auth = \
-            mock.CoroutineMock(return_value=response)
+            mock.AsyncMock(return_value=response)
 
         result = await self.transport._connect()
 
@@ -595,7 +596,7 @@ class TestTransportBase(TestCase):
             message["subscription"] = subscription
             additional_messages.append(message)
         self.transport._send_payload_with_auth = \
-            mock.CoroutineMock(return_value=response)
+            mock.AsyncMock(return_value=response)
 
         result = await self.transport._connect()
 
@@ -619,7 +620,7 @@ class TestTransportBase(TestCase):
             message["subscription"] = subscription
             additional_messages.append(message)
         self.transport._send_payload_with_auth = \
-            mock.CoroutineMock(return_value=response)
+            mock.AsyncMock(return_value=response)
 
         result = await self.transport._connect()
 
@@ -651,9 +652,7 @@ class TestTransportBase(TestCase):
 
         result = self.transport._start_connect_task(coro)
 
-        asyncio_mock.ensure_future.assert_called_with(
-            coro,
-            loop=self.transport._loop)
+        asyncio_mock.ensure_future.assert_called_with(coro)
         self.assertEqual(self.transport._connect_task, task)
         task.add_done_callback.assert_called_with(self.transport._connect_done)
         self.assertEqual(result, task)
@@ -663,7 +662,7 @@ class TestTransportBase(TestCase):
     async def test_stop_connect_task(self, asyncio_mock):
         self.transport._connect_task = mock.MagicMock()
         self.transport._connect_task.done.return_value = False
-        asyncio_mock.wait = mock.CoroutineMock()
+        asyncio_mock.wait = mock.AsyncMock()
 
         await self.transport._stop_connect_task()
 
@@ -673,7 +672,7 @@ class TestTransportBase(TestCase):
     @mock.patch("aiocometd.transports.base.asyncio")
     async def test_stop_connect_task_with_none_task(self, asyncio_mock):
         self.transport._connect_task = None
-        asyncio_mock.wait = mock.CoroutineMock()
+        asyncio_mock.wait = mock.AsyncMock()
 
         await self.transport._stop_connect_task()
 
@@ -683,7 +682,7 @@ class TestTransportBase(TestCase):
     async def test_stop_connect_task_with_done_task(self, asyncio_mock):
         self.transport._connect_task = mock.MagicMock()
         self.transport._connect_task.done.return_value = True
-        asyncio_mock.wait = mock.CoroutineMock()
+        asyncio_mock.wait = mock.AsyncMock()
 
         await self.transport._stop_connect_task()
 
@@ -697,7 +696,7 @@ class TestTransportBase(TestCase):
             "advice": {"interval": 0, "reconnect": "retry"},
             "id": "2"
         }
-        self.transport._connect = mock.CoroutineMock(return_value=response)
+        self.transport._connect = mock.AsyncMock(return_value=response)
         for state in TransportState:
             if state not in [TransportState.DISCONNECTED,
                              TransportState.SERVER_DISCONNECTED]:
@@ -723,7 +722,7 @@ class TestTransportBase(TestCase):
             "advice": {"interval": 0, "reconnect": "retry"},
             "id": "2"
         }
-        self.transport._connect = mock.CoroutineMock(return_value=response)
+        self.transport._connect = mock.AsyncMock(return_value=response)
         self.transport._connect_done = mock.MagicMock()
         self.transport._state = TransportState.DISCONNECTED
 
@@ -740,7 +739,7 @@ class TestTransportBase(TestCase):
             "advice": {"interval": 0, "reconnect": "retry"},
             "id": "2"
         }
-        self.transport._connect = mock.CoroutineMock(return_value=response)
+        self.transport._connect = mock.AsyncMock(return_value=response)
         self.transport._connect_done = mock.MagicMock()
         self.transport._state = TransportState.SERVER_DISCONNECTED
 
@@ -766,7 +765,7 @@ class TestTransportBase(TestCase):
         )
         for name, result, expected_advice in cases:
             with self.subTest(msg=name):
-                task = self.loop.create_future()
+                task = asyncio.get_running_loop().create_future()
                 task.set_result(result)
                 self.transport._reconnect_advice = {
                     "interval": 1
@@ -792,7 +791,7 @@ class TestTransportBase(TestCase):
 
     async def test_connect_done_with_error(self):
         error = RuntimeError("error")
-        task = self.loop.create_future()
+        task = asyncio.get_running_loop().create_future()
         task.set_exception(error)
         self.transport._follow_advice = mock.MagicMock()
         self.transport._state = TransportState.CONNECTED
@@ -810,7 +809,7 @@ class TestTransportBase(TestCase):
 
     async def test_connect_dont_follow_advice_on_disconnecting(self):
         error = RuntimeError("error")
-        task = self.loop.create_future()
+        task = asyncio.get_running_loop().create_future()
         task.set_exception(error)
         self.transport._follow_advice = mock.MagicMock()
         self.transport._state = TransportState.DISCONNECTING
@@ -839,8 +838,7 @@ class TestTransportBase(TestCase):
         self.transport._follow_advice("handshake", 5)
 
         defer.assert_called_with(self.transport.handshake,
-                                 delay=5,
-                                 loop=self.transport._loop)
+                                 delay=5)
         defer.return_value.assert_called_with([self.transport.connection_type])
         self.transport._connect.assert_not_called()
         self.transport._start_connect_task.assert_called_with(
@@ -857,8 +855,7 @@ class TestTransportBase(TestCase):
         self.transport._follow_advice("retry", 5)
 
         defer.assert_called_with(self.transport._connect,
-                                 delay=5,
-                                 loop=self.transport._loop)
+                                 delay=5)
         defer.return_value.assert_called()
         self.transport.handshake.assert_not_called()
         self.transport._start_connect_task.assert_called_with(
@@ -914,8 +911,8 @@ class TestTransportBase(TestCase):
 
     async def test_disconnect(self):
         self.transport._state = TransportState.CONNECTED
-        self.transport._stop_connect_task = mock.CoroutineMock()
-        self.transport._send_message = mock.CoroutineMock()
+        self.transport._stop_connect_task = mock.AsyncMock()
+        self.transport._send_message = mock.AsyncMock()
 
         await self.transport.disconnect()
 
@@ -926,8 +923,8 @@ class TestTransportBase(TestCase):
 
     async def test_disconnect_transport_error(self):
         self.transport._state = TransportState.CONNECTED
-        self.transport._stop_connect_task = mock.CoroutineMock()
-        self.transport._send_message = mock.CoroutineMock(
+        self.transport._stop_connect_task = mock.AsyncMock()
+        self.transport._send_message = mock.AsyncMock(
             side_effect=TransportError())
 
         await self.transport.disconnect()
@@ -941,8 +938,8 @@ class TestTransportBase(TestCase):
         for state in (s for s in TransportState
                       if s != TransportState.CONNECTED):
             self.transport._state = state
-            self.transport._stop_connect_task = mock.CoroutineMock()
-            self.transport._send_message = mock.CoroutineMock()
+            self.transport._stop_connect_task = mock.AsyncMock()
+            self.transport._send_message = mock.AsyncMock()
 
             await self.transport.disconnect()
 
@@ -953,7 +950,7 @@ class TestTransportBase(TestCase):
     async def test_subscribe(self):
         for state in [TransportState.CONNECTED, TransportState.CONNECTING]:
             self.transport._state = state
-            self.transport._send_message = mock.CoroutineMock(
+            self.transport._send_message = mock.AsyncMock(
                 return_value="result"
             )
 
@@ -971,7 +968,7 @@ class TestTransportBase(TestCase):
             if state not in [TransportState.CONNECTED,
                              TransportState.CONNECTING]:
                 self.transport._state = state
-                self.transport._send_message = mock.CoroutineMock(
+                self.transport._send_message = mock.AsyncMock(
                     return_value="result"
                 )
 
@@ -985,7 +982,7 @@ class TestTransportBase(TestCase):
     async def test_unsubscribe(self):
         for state in [TransportState.CONNECTED, TransportState.CONNECTING]:
             self.transport._state = state
-            self.transport._send_message = mock.CoroutineMock(
+            self.transport._send_message = mock.AsyncMock(
                 return_value="result"
             )
 
@@ -1003,7 +1000,7 @@ class TestTransportBase(TestCase):
             if state not in [TransportState.CONNECTED,
                              TransportState.CONNECTING]:
                 self.transport._state = state
-                self.transport._send_message = mock.CoroutineMock(
+                self.transport._send_message = mock.AsyncMock(
                     return_value="result"
                 )
 
@@ -1017,7 +1014,7 @@ class TestTransportBase(TestCase):
     async def test_publish(self):
         for state in [TransportState.CONNECTED, TransportState.CONNECTING]:
             self.transport._state = state
-            self.transport._send_message = mock.CoroutineMock(
+            self.transport._send_message = mock.AsyncMock(
                 return_value="result"
             )
 
@@ -1036,7 +1033,7 @@ class TestTransportBase(TestCase):
             if state not in [TransportState.CONNECTED,
                              TransportState.CONNECTING]:
                 self.transport._state = state
-                self.transport._send_message = mock.CoroutineMock(
+                self.transport._send_message = mock.AsyncMock(
                     return_value="result"
                 )
 
@@ -1050,14 +1047,14 @@ class TestTransportBase(TestCase):
     async def test_wait_for_state(self):
         state = TransportState.CONNECTING
         event = self.transport._state_events[state]
-        event.wait = mock.CoroutineMock()
+        event.wait = mock.AsyncMock()
 
         await self.transport.wait_for_state(state)
 
         event.wait.assert_called()
 
     async def test_close(self):
-        self.transport._close_http_session = mock.CoroutineMock()
+        self.transport._close_http_session = mock.AsyncMock()
 
         await self.transport.close()
 
@@ -1065,10 +1062,10 @@ class TestTransportBase(TestCase):
         payload = object()
         self.transport._finalize_payload = mock.MagicMock()
         response = object()
-        self.transport._send_final_payload = mock.CoroutineMock(
+        self.transport._send_final_payload = mock.AsyncMock(
             return_value=response
         )
-        self.transport._process_outgoing_payload = mock.CoroutineMock()
+        self.transport._process_outgoing_payload = mock.AsyncMock()
 
         result = await self.transport._send_payload(payload)
 
@@ -1106,7 +1103,7 @@ class TestTransportBase(TestCase):
     async def test_send_payload_with_auth(self):
         response = object()
         payload = object()
-        self.transport._send_payload = mock.CoroutineMock(
+        self.transport._send_payload = mock.AsyncMock(
             return_value=response)
         self.transport._auth = None
         self.transport._is_auth_error_message = mock.MagicMock(
@@ -1123,7 +1120,7 @@ class TestTransportBase(TestCase):
             self, is_auth_error_message):
         response = object()
         payload = object()
-        self.transport._send_payload = mock.CoroutineMock(
+        self.transport._send_payload = mock.AsyncMock(
             return_value=response)
         self.transport._auth = mock.create_autospec(spec=AuthExtension)
         is_auth_error_message.return_value = False
@@ -1141,7 +1138,7 @@ class TestTransportBase(TestCase):
         response = object()
         response2 = object()
         payload = object()
-        self.transport._send_payload = mock.CoroutineMock(
+        self.transport._send_payload = mock.AsyncMock(
             side_effect=[response, response2])
         self.transport._auth = mock.create_autospec(spec=AuthExtension)
         is_auth_error_message.return_value = True

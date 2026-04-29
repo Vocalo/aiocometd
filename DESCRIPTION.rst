@@ -76,12 +76,24 @@ Usage
                         print(f"{data['user']}: {data['chat']}")
 
     if __name__ == "__main__":
-        loop = asyncio.get_event_loop()
-        loop.run_until_complete(chat())
+        asyncio.run(chat())
 
 For more detailed usage examples take a look at the
 `command line chat example <cli_example_>`_ or for a more complex example with
 a GUI check out the aiocometd-chat-demo_.
+
+Install
+-------
+
+.. code-block:: bash
+
+    pip install aiocometd
+
+Requirements
+------------
+
+- Python 3.14+
+- aiohttp_
 
 Documentation
 -------------

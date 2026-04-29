@@ -1,6 +1,11 @@
 Installation
 ============
 
+Requirements
+------------
+
+- **Python 3.14** or newer
+
 .. code-block:: bash
 
     pip install aiocometd

@@ -1,6 +1,5 @@
 import asyncio
-
-from asynctest import TestCase, mock
+from unittest import IsolatedAsyncioTestCase, mock
 
 from aiocometd.utils import get_error_message, get_error_code, get_error_args,\
     defer, is_auth_error_message, is_event_message, is_server_error_message, \
@@ -8,7 +7,7 @@ from aiocometd.utils import get_error_message, get_error_code, get_error_args,\
 from aiocometd.constants import MetaChannel, SERVICE_CHANNEL_PREFIX
 
 
-class TestGetErrorCode(TestCase):
+class TestGetErrorCode(IsolatedAsyncioTestCase):
     def test_get_error_code(self):
         error_field = "123::"
 
@@ -52,7 +51,7 @@ class TestGetErrorCode(TestCase):
         self.assertIsNone(result)
 
 
-class TestGetErrorMessage(TestCase):
+class TestGetErrorMessage(IsolatedAsyncioTestCase):
     def test_get_error_message(self):
         error_field = "::message"
 
@@ -89,7 +88,7 @@ class TestGetErrorMessage(TestCase):
         self.assertEqual(result, "")
 
 
-class TestGetErrorArgs(TestCase):
+class TestGetErrorArgs(IsolatedAsyncioTestCase):
     def test_get_error_args(self):
         error_field = "403:xj3sjdsjdsjad,/foo/bar:Subscription denied"
 
@@ -126,7 +125,7 @@ class TestGetErrorArgs(TestCase):
         self.assertEqual(result, [])
 
 
-class TestDefer(TestCase):
+class TestDefer(IsolatedAsyncioTestCase):
     def setUp(self):
         async def coro_func(value):
             return value
@@ -189,7 +188,7 @@ class TestDefer(TestCase):
         sleep.assert_called_with(delay)
 
 
-class TestIsAuthErrorMessage(TestCase):
+class TestIsAuthErrorMessage(IsolatedAsyncioTestCase):
     @mock.patch("aiocometd.utils.get_error_code")
     def test_is_auth_error_message(self, get_error_code):
         response = {
@@ -237,7 +236,7 @@ class TestIsAuthErrorMessage(TestCase):
         get_error_code.assert_called_with(None)
 
 
-class TestIsEventMessage(TestCase):
+class TestIsEventMessage(IsolatedAsyncioTestCase):
     def assert_event_message_for_channel(self, channel, has_data, has_id,
                                          expected_result):
         message = dict(channel=channel)
@@ -300,7 +299,7 @@ class TestIsEventMessage(TestCase):
         self.assert_event_message_for_channel(channel, True, True, False)
 
 
-class TestIsServerErrorMessage(TestCase):
+class TestIsServerErrorMessage(IsolatedAsyncioTestCase):
     def test_successful(self):
         message = {
             "successful": True
@@ -321,7 +320,7 @@ class TestIsServerErrorMessage(TestCase):
         self.assertFalse(is_server_error_message(message))
 
 
-class TestIsMatchingResponse(TestCase):
+class TestIsMatchingResponse(IsolatedAsyncioTestCase):
     def test_is_matching_response(self):
         message = {
             "channel": "/test/channel1",

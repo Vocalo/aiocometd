@@ -1,13 +1,12 @@
 import asyncio
-
-from asynctest import TestCase, TestSuite
+from unittest import IsolatedAsyncioTestCase, TestSuite
 
 from aiocometd import Client, ConnectionType
 from aiocometd.exceptions import TransportTimeoutError
 from tests.integration.helpers import DockerContainer
 
 
-class BaseTestCase(TestCase):
+class BaseTestCase(IsolatedAsyncioTestCase):
     #: name of the docker image containing the CometD demo services
     IMAGE_NAME = "robertmrk/cometd-demos:alpine"
     #: a name for the container

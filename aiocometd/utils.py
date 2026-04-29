@@ -9,14 +9,22 @@ from aiocometd.constants import META_CHANNEL_PREFIX, SERVICE_CHANNEL_PREFIX
 from aiocometd.typing import CoroFunction, JsonObject
 
 
-def defer(coro_func: CoroFunction, delay: Union[int, float, None] = None, *,
-          loop: Optional[asyncio.AbstractEventLoop] = None) -> CoroFunction:
+def resolve_loop(loop: Optional[asyncio.AbstractEventLoop]) -> asyncio.AbstractEventLoop:
+    """Return *loop* if provided; otherwise the running loop, or the policy loop."""
+    if loop is not None:
+        return loop
+    try:
+        return asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.get_event_loop()
+
+
+def defer(coro_func: CoroFunction, delay: Union[int, float, None] = None) -> CoroFunction:
     """Returns a coroutine function that will defer the call to the given
     *coro_func* by *delay* seconds
 
     :param coro_func: A coroutine function
     :param delay: Delay in seconds
-    :param loop: An event loop
     :return: Coroutine function wrapper
     """
     @wraps(coro_func)

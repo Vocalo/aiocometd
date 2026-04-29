@@ -124,7 +124,7 @@ class WebSocketTransport(TransportBase):
         :return: A future which will yield the server's response message to the
         outgoing *payload*
         """
-        future: "asyncio.Future[JsonObject]" = asyncio.Future(loop=self._loop)
+        future: "asyncio.Future[JsonObject]" = self._loop.create_future()
         self._pending_exhanges[payload[0]["id"]] = future
         return future
 
